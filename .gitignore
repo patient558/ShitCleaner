@@ -1,0 +1,5 @@
+# build output (the exe is published in GitHub Releases)
+bin/
+obj/
+*.exe
+*.pdb
