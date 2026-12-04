@@ -22,7 +22,7 @@ namespace ShitCleaner
     {
         public IntPtr hwnd;
         public uint wFunc;
-        [MarshalAs(UnmanagedType.LPWStr)] public string pFrom;
+        public IntPtr pFrom;
         [MarshalAs(UnmanagedType.LPWStr)] public string pTo;
         public ushort fFlags;
         public int fAnyOperationsAborted;
@@ -35,7 +35,7 @@ namespace ShitCleaner
     {
         public IntPtr hwnd;
         public uint wFunc;
-        [MarshalAs(UnmanagedType.LPWStr)] public string pFrom;
+        public IntPtr pFrom;
         [MarshalAs(UnmanagedType.LPWStr)] public string pTo;
         public ushort fFlags;
         public int fAnyOperationsAborted;
@@ -119,20 +119,28 @@ namespace ShitCleaner
         /// <summary>Moves a file or folder to the Recycle Bin. Asks the user only if it is too big to be recycled.</summary>
         public static bool Recycle(string path)
         {
+            int code;
+            return Recycle(path, out code);
+        }
+
+        public static bool Recycle(string path, out int code)
+        {
             const uint FO_DELETE = 3;
-            // FOF_SILENT | FOF_NOCONFIRMATION | FOF_ALLOWUNDO | FOF_NOERRORUI | FOF_WANTNUKEWARNING
             const ushort flags = 0x4 | 0x10 | 0x40 | 0x400 | 0x4000;
-            string from = path + "\0"; // marshaller adds the second terminator
-            if (IntPtr.Size == 8)
+            IntPtr from = Marshal.StringToHGlobalUni(path + "\0");
+            try
             {
-                var op = new SHFILEOPSTRUCT64 { wFunc = FO_DELETE, pFrom = from, fFlags = flags };
-                return SHFileOperation64(ref op) == 0 && op.fAnyOperationsAborted == 0;
+                if (IntPtr.Size == 8)
+                {
+                    var op = new SHFILEOPSTRUCT64 { wFunc = FO_DELETE, pFrom = from, fFlags = flags };
+                    code = SHFileOperation64(ref op);
+                    return code == 0 && op.fAnyOperationsAborted == 0;
+                }
+                var op32 = new SHFILEOPSTRUCT32 { wFunc = FO_DELETE, pFrom = from, fFlags = flags };
+                code = SHFileOperation32(ref op32);
+                return code == 0 && op32.fAnyOperationsAborted == 0;
             }
-            else
-            {
-                var op = new SHFILEOPSTRUCT32 { wFunc = FO_DELETE, pFrom = from, fFlags = flags };
-                return SHFileOperation32(ref op) == 0 && op.fAnyOperationsAborted == 0;
-            }
+            finally { Marshal.FreeHGlobal(from); }
         }
     }
 }

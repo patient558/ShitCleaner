@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Threading;
 
 namespace ShitCleaner
 {
@@ -47,7 +48,15 @@ namespace ShitCleaner
         /// <summary>Recursively measures a folder. cutoffFt != 0 counts only files written before it.</summary>
         public static int Tree(string root, long cutoffFt, out long bytes, out long files, out long newestFt)
         {
+            bool incomplete;
+            return Tree(root, cutoffFt, out bytes, out files, out newestFt, out incomplete, CancellationToken.None);
+        }
+
+        public static int Tree(string root, long cutoffFt, out long bytes, out long files, out long newestFt,
+            out bool incomplete, CancellationToken token)
+        {
             bytes = 0; files = 0; newestFt = 0;
+            incomplete = false;
             int result = Ok;
             bool first = true;
             var stack = new Stack<string>();
@@ -55,13 +64,15 @@ namespace ShitCleaner
             WIN32_FIND_DATA fd;
             while (stack.Count > 0)
             {
+                token.ThrowIfCancellationRequested();
                 string dir = stack.Pop();
                 IntPtr h = First(dir, "*", out fd);
                 if (h == Native.INVALID)
                 {
+                    int e = Marshal.GetLastWin32Error();
+                    if (e != 2) incomplete = true;
                     if (first)
                     {
-                        int e = Marshal.GetLastWin32Error();
                         result = e == 5 ? Denied : (e == 2 || e == 3) ? Missing : Ok;
                     }
                     first = false;
@@ -88,6 +99,7 @@ namespace ShitCleaner
                         bytes += Ft(fd.nFileSizeHigh, fd.nFileSizeLow);
                         files++;
                     } while (Native.FindNextFileW(h, out fd));
+                    if (Marshal.GetLastWin32Error() != 18) incomplete = true;
                 }
                 finally { Native.FindClose(h); }
             }

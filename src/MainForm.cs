@@ -54,8 +54,12 @@ namespace ShitCleaner
             var junkPage = new TabPage("Мусор") { BackColor = Color.White };
             var diskPage = new TabPage("Что занимает диск") { BackColor = Color.White };
             tabs.TabPages.Add(junkPage);
-            tabs.TabPages.Add(diskPage);
             diskPage.Controls.Add(new DiskView(elevated));
+
+            var appsPage = new TabPage("Приложения") { BackColor = Color.White };
+            appsPage.Controls.Add(new AppsView());
+            tabs.TabPages.Add(appsPage);
+            tabs.TabPages.Add(diskPage);
 
             // junk toolbar
             var bar = new FlowLayoutPanel
